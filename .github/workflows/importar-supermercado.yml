@@ -1,0 +1,62 @@
+# Importa productos de supermercado chilenos desde Open Food Facts todas las noches
+# y publica la app actualizada en Firebase Hosting. No necesita tu computador.
+name: Importar productos de supermercado
+
+on:
+  schedule:
+    - cron: '17 6 * * *'   # 03:17 hora de Chile (06:17 UTC)
+  workflow_dispatch:        # botón "Run workflow" para ejecutarlo a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: importar-supermercado
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Descargar productos (sigue donde quedó la vez anterior)
+        run: npm run importar:off
+        timeout-minutes: 35
+        continue-on-error: true
+
+      - name: Guardar productos en el repositorio
+        id: guardar
+        run: |
+          git config user.name "llegandoalprime-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f public/off-chile.json public/off-progreso.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "Sin productos nuevos."
+            echo "cambios=no" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Productos de supermercado actualizados"
+            git push
+            echo "cambios=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilar la app
+        if: steps.guardar.outputs.cambios == 'si'
+        run: npm run build
+
+      - name: Publicar en Firebase
+        if: steps.guardar.outputs.cambios == 'si'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LLEGANDOALPRIME_3C052 }}
+          channelId: live
+          projectId: llegandoalprime-3c052
