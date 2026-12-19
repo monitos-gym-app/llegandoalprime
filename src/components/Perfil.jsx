@@ -47,7 +47,7 @@ export default function Perfil({ usuario, datos, bienvenida = false, onListo }) 
     <div className="perfil">
       {bienvenida ? (
         <div className="bienvenida">
-          <Monito size={110} />
+          <Monito size={130} estado="celebrando" />
           <h1>¡Bienvenid@ a llegandoalprime!</h1>
           <p>Cuéntame un poco de ti para calcular tu meta diaria. Lo puedes cambiar cuando quieras.</p>
         </div>
