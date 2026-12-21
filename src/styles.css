@@ -162,7 +162,7 @@ code { background: #f3e9dc; padding: 2px 6px; border-radius: 6px; }
 .insignia { display: inline-block; margin-left: 6px; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; vertical-align: 2px; }
 .ins-propio { background: #e8f1ff; color: #2a5fc4; }
 .ins-off { background: #f3e9dc; color: #7a5a3a; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--texto); color: #fff; padding: 12px 18px; border-radius: 99px; font-weight: 600; font-size: 0.92rem; z-index: 20; box-shadow: 0 8px 20px rgba(0,0,0,.2); animation: subir .2s ease-out; max-width: 90vw; text-align: center; }
+.toast { position: fixed; z-index: 9 !important; left: 50%; transform: translateX(-50%); bottom: calc(160px + env(safe-area-inset-bottom)); background: var(--texto); color: #fff; padding: 12px 18px; border-radius: 99px; font-weight: 600; font-size: 0.92rem; z-index: 20; box-shadow: 0 8px 20px rgba(0,0,0,.2); animation: subir .2s ease-out; max-width: 90vw; text-align: center; }
 .campo-texto { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 0.85rem; margin-bottom: 12px; }
 .campo-texto input { height: 50px; border-radius: 14px; border: 2px solid var(--borde); padding: 0 14px; font-size: 1rem; outline: none; background: #fff; }
 .campo-texto input:focus { border-color: var(--verde); }
@@ -175,3 +175,129 @@ code { background: #f3e9dc; padding: 2px 6px; border-radius: 6px; }
 .fila-porcion span:not(.ing-nombre) { color: var(--suave); font-size: 0.85rem; }
 .buscador-chico { min-height: 46px; font-size: 0.95rem; margin-top: 4px; }
 .creditos { color: var(--suave); font-size: 0.75rem; text-align: center; margin: 16px 0 0; }
+
+/* ── Fase C: mascota ── */
+.mascota { display: flex; align-items: center; gap: 6px; margin: 4px 0 14px; }
+.mascota-monito { flex-shrink: 0; padding: 0; border-radius: 50%; }
+.globo { position: relative; flex: 1; background: #fff; border-radius: 18px; padding: 10px 14px; box-shadow: var(--sombra); font-size: 0.95rem; line-height: 1.35; animation: aparecer .35s ease-out; }
+.globo::before { content: ''; position: absolute; left: -8px; top: 50%; transform: translateY(-50%); border: 9px solid transparent; border-right-color: #fff; border-left: 0; }
+.globo-nombre { display: block; font-size: 0.72rem; font-weight: 800; color: var(--verde-osc); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
+@keyframes aparecer { from { opacity: 0; transform: translateX(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+
+.monito { overflow: visible; }
+.monito * { transform-box: fill-box; }
+.monito-todo { transform-origin: 50% 100%; animation: respirar 3s ease-in-out infinite; }
+.monito-cola { transform-origin: 0% 50%; animation: cola 2.4s ease-in-out infinite; }
+.monito-ojos { transform-origin: center; animation: parpadeo 4.5s infinite; }
+.monito-brazo-izq { transform-origin: 100% 0%; }
+.monito-brazo-der { transform-origin: 0% 0%; }
+
+@keyframes respirar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes cola { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-12deg); } }
+@keyframes parpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+
+/* Feliz: se balancea un poquito */
+.monito-feliz .monito-cabeza { transform-origin: 50% 90%; animation: balanceo 2.8s ease-in-out infinite; }
+@keyframes balanceo { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+
+/* Orgulloso: saca músculo */
+/* posiciones base (por si el sistema reduce animaciones) */
+.monito-orgulloso .monito-brazo-der { transform: rotate(-90deg); }
+.monito-celebrando .monito-brazo-izq { transform: rotate(90deg); }
+.monito-celebrando .monito-brazo-der { transform: rotate(-90deg); }
+.monito-orgulloso .monito-brazo-der { animation: musculo 1.6s ease-in-out infinite; }
+.monito-orgulloso .monito-brillos { transform-origin: center; animation: brillar 1.4s ease-in-out infinite; }
+@keyframes musculo { 0%, 100% { transform: rotate(-85deg); } 50% { transform: rotate(-100deg); } }
+@keyframes brillar { 0%, 100% { opacity: .3; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+
+/* Neutral: mira para los lados */
+.monito-neutral .monito-cabeza { transform-origin: 50% 90%; animation: mirar 5s ease-in-out infinite; }
+@keyframes mirar { 0%, 40%, 100% { transform: translateX(0); } 50%, 65% { transform: translateX(-2px) rotate(-3deg); } 75%, 90% { transform: translateX(2px) rotate(3deg); } }
+
+/* Preocupado: tiembla un poquito y suda */
+.monito-preocupado .monito-cabeza { animation: temblor 3s ease-in-out infinite; }
+.monito-preocupado .monito-gota { animation: gota 2.2s ease-in infinite; }
+@keyframes temblor { 0%, 80%, 100% { transform: translateX(0); } 84% { transform: translateX(-1.5px); } 88% { transform: translateX(1.5px); } 92% { transform: translateX(-1px); } }
+@keyframes gota { 0% { opacity: 0; transform: translateY(-4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px); } }
+
+/* Durmiendo: respira lento y suelta zzz */
+.monito-durmiendo .monito-todo { animation: respirarLento 4s ease-in-out infinite; }
+.monito-durmiendo .monito-cabeza { transform-origin: 50% 100%; transform: rotate(-6deg); }
+.monito-durmiendo .monito-zzz text { animation: zzz 3s ease-in-out infinite; }
+.monito-durmiendo .monito-zzz text:nth-child(2) { animation-delay: .5s; }
+.monito-durmiendo .monito-zzz text:nth-child(3) { animation-delay: 1s; }
+@keyframes respirarLento { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, .98); } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -8px); } }
+
+/* Celebrando: salta, agita los brazos y cae confeti */
+.monito-celebrando .monito-todo { animation: saltito .7s ease-in-out infinite; }
+.monito-celebrando .monito-brazo-izq { animation: brazoIzq .35s ease-in-out infinite alternate; }
+.monito-celebrando .monito-brazo-der { animation: brazoDer .35s ease-in-out infinite alternate; }
+.monito-celebrando .monito-confeti rect { animation: confeti 1.4s linear infinite; }
+@keyframes saltito { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8px); } }
+@keyframes brazoIzq { from { transform: rotate(75deg); } to { transform: rotate(100deg); } }
+@keyframes brazoDer { from { transform: rotate(-75deg); } to { transform: rotate(-100deg); } }
+@keyframes confeti { 0% { opacity: 0; transform: translateY(0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(60px) rotate(240deg); } }
+
+/* Toque: salto extra */
+.monito-salto { animation: saltoToque .6s ease-out; }
+@keyframes saltoToque { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-12px) scale(1.05, .95); } 60% { transform: translateY(0) scale(.97, 1.03); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .monito *, .monito, .globo { animation: none !important; }
+}
+
+/* ── Fase E ── */
+.fila-buscador { display: flex; gap: 8px; }
+.fila-buscador .buscador { flex: 1; min-width: 0; }
+.btn-camara { width: 54px; height: 54px; flex-shrink: 0; border-radius: 16px; background: var(--texto); color: #fff; display: grid; place-items: center; }
+.visor { position: relative; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 3 / 4; max-height: 60dvh; margin: 0 auto; }
+.visor video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.visor-marco { position: absolute; left: 10%; right: 10%; top: 35%; height: 30%; border: 3px solid rgba(255,255,255,.9); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+.visor-ayuda { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 600; font-size: 0.9rem; margin: 0; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.codigo-manual { display: flex; gap: 8px; margin-top: 12px; }
+.codigo-manual input { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 2px solid var(--borde); padding: 0 14px; font-size: 1rem; outline: none; background: #fff; }
+.codigo-manual .btn { width: auto; margin: 0; padding: 0 18px; }
+.pantalla-centro.chica { min-height: 50dvh; }
+.spinner { width: 42px; height: 42px; border-radius: 50%; border: 4px solid var(--borde); border-top-color: var(--verde); animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.selector-periodo { margin: 12px 0; }
+.selector-periodo .btn-icono:disabled { opacity: .35; }
+.subtitulo-tarjeta { font-size: 1.05rem; margin-bottom: 6px; }
+.grafico { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.grafico .eje { font-size: 10px; fill: var(--suave); font-family: system-ui, sans-serif; }
+.grafico .eje-hoy { fill: var(--texto); font-weight: 800; }
+.grafico .eje-meta { fill: var(--texto); font-weight: 600; }
+.barra-hit { cursor: pointer; }
+.grafico-detalle { min-height: 1.4em; font-size: 0.9rem; margin: 0 0 4px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.tile { background: #fff; border-radius: 16px; box-shadow: var(--sombra); padding: 12px 14px; }
+.tile-valor { font-size: 1.5rem; font-weight: 800; }
+.tile-valor small { font-size: 0.8rem; font-weight: 600; color: var(--suave); }
+.tile-etiqueta { font-size: 0.8rem; color: var(--suave); }
+.tabla-datos { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
+.tabla-datos th, .tabla-datos td { padding: 6px 4px; border-bottom: 1px solid var(--borde); text-align: right; }
+.tabla-datos th:first-child, .tabla-datos td:first-child { text-align: left; }
+.fila-peso { display: flex; gap: 8px; align-items: stretch; }
+.fila-peso .campo-input { width: 120px; flex-shrink: 0; }
+.fila-peso .btn { margin: 0; flex: 1; }
+.nota-ajuste .btn { margin-top: 8px; }
+.lista-pesos { list-style: none; padding: 0; margin: 10px 0 0; }
+.lista-pesos li { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--borde); font-size: 0.92rem; }
+.lista-pesos li span { flex: 1; color: var(--suave); }
+.btn-quitar { width: 34px; height: 34px; border-radius: 10px; color: var(--suave); }
+
+.campo-input input::placeholder { color: #c4b8aa; font-weight: 500; }
+
+/* ── Búsqueda por internet ── */
+.btn-internet { background: #eef4ff; color: #2a5fc4; border: 2px dashed #c9dafc; min-height: 50px; font-size: 0.95rem; margin: 6px 0 4px; }
+.resultados-internet { margin-top: 8px; }
+.cargando-linea { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--suave); padding: 14px; }
+.spinner-chico { width: 22px; height: 22px; border-width: 3px; }
+.btn-enlace.en-linea { display: inline; padding: 0; margin: 0; }
+
+/* ── Lectura de tabla nutricional ── */
+.btn-foto { background: #fff6dc; color: #8a6400; border: 2px dashed #ffe08a; margin-top: 0; }
+.progreso-ocr { margin-top: 10px; }
+.nota-ok { background: #eaf8f0; color: var(--verde-osc); border-radius: 12px; padding: 10px; font-size: 0.88rem; margin: 10px 0 0; }

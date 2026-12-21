@@ -1,7 +1,11 @@
-# llegandoalprime 🐵 — Fases A y B
+# llegandoalprime 🐵 — Fases A, B, C y E
 
 App para registrar comidas y calorías, pensada para Chile.
 Incluye login con Google, perfil y meta calórica, un buscador con unos 170 alimentos chilenos, registro en g/ml/porciones y un resumen diario. Se puede instalar en el celular y funciona sin señal.
+
+**Fase E agrega:** lector de código de barras con la cámara (busca en Open Food Facts; si no existe, lo creas y queda guardado con su código), pestaña Progreso con vista semanal y mensual (calorías por día vs. meta, promedios, días en la meta) y registro y gráfico de peso, con opción de actualizar tu meta cuando cambia tu peso.
+
+**Fase C agrega:** el Monito, mascota animada con 6 estados (feliz, orgulloso, neutral, preocupado, durmiendo, celebrando) que comenta tu día según tu objetivo, tu progreso y la hora. Tócalo para que diga otra cosa.
 
 **Fase B agrega:** recientes, favoritos, "Como ayer" (repetir una comida en 1 toque), alimentos propios, recetas, corrección de datos, 343 alimentos chilenos y la importación opcional de productos de supermercado desde Open Food Facts.
 
@@ -100,13 +104,19 @@ src/
     AgregarAlimento.jsx    buscador, recientes, favoritos, cantidad y unidades
     CrearAlimento.jsx      crear / corregir alimentos propios
     CrearReceta.jsx        recetas con ingredientes y porciones
+    Escaner.jsx            lector de código de barras (cámara)
+    Progreso.jsx           vistas semanal/mensual y peso
     Perfil.jsx             datos, objetivo y meta
-    Monito.jsx / Aviso.jsx
+    Monito.jsx             mascota en SVG con 6 estados animados
+    Mascota.jsx            monito + globo de mensaje en la pantalla Hoy
+    Aviso.jsx
   lib/
     calculos.js            Mifflin-St Jeor, piso seguro, macros
     alimentos.js           búsqueda tolerante a errores
     datos.js               lectura/escritura en Firestore (días, perfil, alimentos propios)
     fecha.js               fechas y comidas
+    mascota.js             estado y mensajes del monito
+    barras.js              busca códigos de barras (tus alimentos → base → Open Food Facts)
   data/alimentos-chile.js  base de alimentos chilenos (343)
 scripts/importar-off.mjs   importa productos chilenos de Open Food Facts
 firestore.rules            cada persona ve solo sus datos

@@ -3,7 +3,13 @@ import { ALIMENTOS_BASE } from '../data/alimentos-chile.js';
 
 // Quita tildes y pasa a minúsculas para que "pan amasado" = "Pan Amasado" = "pan amasádo".
 export const normalizar = (t) =>
-  (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  (t || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/yoghurt|yogurth/g, 'yogurt')
+    .replace(/-/g, ' ')
+    .trim();
 
 const parsePorciones = (txt) =>
   (txt || '')
@@ -61,6 +67,8 @@ export function cargarOff() {
 }
 
 // ── Buscador tolerante a errores sobre una lista de alimentos ──
+const VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'y', 'en', 'al', 'a', 'un', 'una', 'para', 'por']);
+
 export function crearBuscador(lista) {
   const fuse = new Fuse(lista, {
     keys: [
@@ -72,24 +80,56 @@ export function crearBuscador(lista) {
     includeScore: true,
     minMatchCharLength: 2
   });
-  // Orden de preferencia: propios > base chilena > supermercado (OFF)
+  const textos = lista.map((a) => ` ${a._n} ${a._a} `);
+  // Orden de preferencia ante empate: propios > base chilena > supermercado (OFF)
   const rango = { propio: 0, base: 1, off: 2 };
+
   return (texto, max = 40) => {
     const q = normalizar(texto);
     if (q.length < 2) return [];
-    const palabras = q.split(/\s+/);
-    const exactos = lista
-      .filter((a) => palabras.every((w) => a._n.includes(w) || a._a.includes(w)))
-      .sort((x, y) =>
-        (rango[x.origen] ?? 3) - (rango[y.origen] ?? 3) ||
-        (y._n.startsWith(q) ? 1 : 0) - (x._n.startsWith(q) ? 1 : 0) ||
-        x._n.length - y._n.length
-      );
-    // Si ya hay coincidencias exactas, solo sumamos parecidos muy cercanos (evita ruido).
-    const tope = exactos.length ? 0.3 : Infinity;
+    let palabras = q.split(/\s+/).filter((w) => w && !VACIAS.has(w));
+    if (!palabras.length) palabras = q.split(/\s+/).filter(Boolean);
+
+    // Las palabras poco comunes (ej. "frac") pesan más que las comunes (ej. "galletas").
+    const N = lista.length || 1;
+    const pesos = palabras.map((w) => {
+      let df = 0;
+      for (const t of textos) if (t.includes(w)) df++;
+      return { w, df, peso: Math.log((N + 1) / (df + 1)) + 0.1 };
+    });
+
+    const puntuados = [];
+    textos.forEach((t, i) => {
+      let puntaje = 0, coinciden = 0;
+      for (const { w, peso } of pesos) {
+        if (t.includes(w)) {
+          coinciden++;
+          // coincidencia al inicio de una palabra vale un poco más
+          puntaje += t.includes(` ${w}`) ? peso * 1.2 : peso;
+        }
+      }
+      if (!coinciden) return;
+      if (coinciden < palabras.length && !pesos.some((p) => p.w.length >= 3 && t.includes(p.w))) return;
+      puntuados.push({ a: lista[i], puntaje, todas: coinciden === palabras.length });
+    });
+
+    puntuados.sort((x, y) =>
+      (y.todas ? 1 : 0) - (x.todas ? 1 : 0) ||
+      y.puntaje - x.puntaje ||
+      (rango[x.a.origen] ?? 3) - (rango[y.a.origen] ?? 3) ||
+      (y.a._n.startsWith(q) ? 1 : 0) - (x.a._n.startsWith(q) ? 1 : 0) ||
+      x.a._n.length - y.a._n.length
+    );
+    const exactos = puntuados.map((x) => x.a);
+
+    // Tolerancia a errores de tipeo ("maraketa"): si hay pocas coincidencias, sumamos parecidos.
+    const hayCompletos = puntuados.some((x) => x.todas);
+    const tope = hayCompletos ? 0.3 : Infinity;
     const difusos = fuse.search(q, { limit: max }).filter((r) => r.score <= tope).map((r) => r.item);
     const vistos = new Set();
-    return [...exactos, ...difusos].filter((a) => !vistos.has(a.id) && vistos.add(a.id)).slice(0, max);
+    return [...exactos.filter((_, i) => hayCompletos ? puntuados[i].todas || i < 8 : true), ...difusos]
+      .filter((a) => !vistos.has(a.id) && vistos.add(a.id))
+      .slice(0, max);
   };
 }
 

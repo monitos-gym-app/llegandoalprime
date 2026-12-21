@@ -11,11 +11,11 @@ export default function Resumen({ total, meta, macros }) {
       <div className="anillo">
         <svg viewBox="0 0 180 180" width="170" height="170">
           <circle cx="90" cy="90" r={r} fill="none" stroke="#f0e6d8" strokeWidth="16" />
-          <circle
+          {avance > 0 && <circle
             cx="90" cy="90" r={r} fill="none" stroke={color} strokeWidth="16" strokeLinecap="round"
             strokeDasharray={`${avance} ${circ}`} transform="rotate(-90 90 90)"
             style={{ transition: 'stroke-dasharray .5s ease' }}
-          />
+          />}
         </svg>
         <div className="anillo-texto">
           <div className="kcal-grande">{Math.round(total.kcal)}</div>

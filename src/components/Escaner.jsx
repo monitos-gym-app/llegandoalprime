@@ -3,7 +3,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 
 // Lector de código de barras con la cámara trasera. Funciona en Android y iPhone (requiere https).
-export default function Escaner({ onCodigo, onCerrar }) {
+export default function Escaner({ onCodigo, onCerrar, onTabla }) {
   const video = useRef(null);
   const [error, setError] = useState('');
   const [manual, setManual] = useState('');
@@ -77,6 +77,11 @@ export default function Escaner({ onCodigo, onCerrar }) {
         />
         <button className="btn btn-primario" type="submit" disabled={manual.length < 6}>Buscar</button>
       </form>
+      {onTabla && (
+        <button className="btn btn-secundario" onClick={onTabla}>
+          ¿No lee el código? 📄 Fotografía la tabla nutricional
+        </button>
+      )}
     </>
   );
 }

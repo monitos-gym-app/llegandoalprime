@@ -1,5 +1,6 @@
 import {
-  doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, arrayUnion, serverTimestamp
+  doc, collection, onSnapshot, setDoc, getDoc, getDocs, deleteDoc, arrayUnion, serverTimestamp,
+  query, where, orderBy, documentId
 } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -7,6 +8,7 @@ import { db } from '../firebase';
 //   users/{uid}                     → perfil, objetivo, meta, favoritos y recientes
 //   users/{uid}/dias/{AAAA-MM-DD}   → { items: [...], metaKcal } (la meta de ESE día queda guardada)
 //   users/{uid}/alimentos/{id}      → alimentos y recetas propias
+//   users/{uid}/pesos/{AAAA-MM-DD}  → { kg }
 
 export function escucharUsuario(uid, cb) {
   return onSnapshot(doc(db, 'users', uid), (s) => cb(s.exists() ? s.data() : {}), () => cb({}));
@@ -65,4 +67,36 @@ export function guardarPropio(uid, alimento) {
 
 export function eliminarPropio(uid, id) {
   return deleteDoc(doc(db, 'users', uid, 'alimentos', id));
+}
+
+// ── Progreso ──
+// Lee los días registrados entre dos fechas (ambas incluidas). Solo cuesta 1 lectura por día con datos.
+export async function leerRango(uid, desde, hasta) {
+  const q = query(
+    collection(db, 'users', uid, 'dias'),
+    where(documentId(), '>=', desde),
+    where(documentId(), '<=', hasta)
+  );
+  try {
+    const s = await getDocs(q);
+    return Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
+  } catch {
+    return {};
+  }
+}
+
+export function escucharPesos(uid, cb) {
+  return onSnapshot(
+    query(collection(db, 'users', uid, 'pesos'), orderBy(documentId())),
+    (s) => cb(s.docs.map((d) => ({ fecha: d.id, kg: d.data().kg }))),
+    () => cb([])
+  );
+}
+
+export function guardarPeso(uid, fecha, kg) {
+  return setDoc(doc(db, 'users', uid, 'pesos', fecha), { kg, actualizado: serverTimestamp() });
+}
+
+export function eliminarPeso(uid, fecha) {
+  return deleteDoc(doc(db, 'users', uid, 'pesos', fecha));
 }

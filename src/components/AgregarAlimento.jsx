@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { POPULARES, opcionesUnidad, nutrientes, preparar, textoOrigen } from '../lib/alimentos';
 import { guardarPropio, eliminarPropio } from '../lib/datos';
 import { COMIDAS } from '../lib/fecha';
 import CrearAlimento from './CrearAlimento.jsx';
 import CrearReceta from './CrearReceta.jsx';
+// El lector de códigos se descarga solo cuando lo usas (así la app abre más rápido).
+const Escaner = lazy(() => import('./Escaner.jsx'));
+import { buscarCodigo, buscarEnOff } from '../lib/barras';
 
 export default function AgregarAlimento(props) {
   const { usuario, catalogo, recientes, favoritos, editar, onCerrar } = props;
@@ -17,6 +20,21 @@ export default function AgregarAlimento(props) {
     await guardarPropio(usuario.uid, alimento);
     setVista({ tipo: 'detalle', alimento: preparar({ ...alimento, origen: 'propio' }) });
   };
+  const alLeerCodigo = async (codigo) => {
+    setVista({ tipo: 'cargando', codigo });
+    const r = await buscarCodigo(codigo, catalogo);
+    if (r.alimento) return setVista({ tipo: 'detalle', alimento: r.alimento });
+    if (r.error) return setVista({ tipo: 'errorCodigo', codigo });
+    const base = r.incompleto || { codigo: r.codigo || codigo };
+    setVista({
+      tipo: 'crear',
+      inicial: { ...base, desdeCodigo: true, unidad: 'g' },
+      aviso: r.incompleto
+        ? 'Encontré el producto, pero sin información nutricional. Cópiala de la etiqueta y la próxima vez lo reconoceré al tiro.'
+        : 'No encontré este código. Créalo con los datos de la etiqueta y la próxima vez lo reconoceré al tiro.'
+    });
+  };
+
   const borrarAlimento = async (id) => {
     await eliminarPropio(usuario.uid, id);
     setVista({ tipo: 'buscar' });
@@ -33,8 +51,36 @@ export default function AgregarAlimento(props) {
             onElegir={(alimento, inicial) => setVista({ tipo: 'detalle', alimento, inicial })}
             onCrear={() => setVista({ tipo: 'crear' })}
             onReceta={() => setVista({ tipo: 'receta' })}
+            onEscanear={() => setVista({ tipo: 'escanear' })}
             onCerrar={onCerrar}
           />
+        )}
+        {vista.tipo === 'escanear' && (
+          <ProtegerEscaner onVolver={volverABuscar}>
+          <Suspense fallback={<div className="pantalla-centro chica"><div className="spinner" /><p>Abriendo la cámara…</p></div>}>
+            <Escaner
+              onCodigo={alLeerCodigo}
+              onCerrar={volverABuscar}
+              onTabla={() => setVista({ tipo: 'crear', inicial: { desdeTabla: true, unidad: 'g' }, aviso: 'Toma una foto de la tabla nutricional y yo lleno los números. Después ponle nombre y guarda.' })}
+            />
+          </Suspense>
+          </ProtegerEscaner>
+        )}
+        {vista.tipo === 'cargando' && (
+          <div className="pantalla-centro chica">
+            <div className="spinner" />
+            <p>Buscando el código {vista.codigo}…</p>
+          </div>
+        )}
+        {vista.tipo === 'errorCodigo' && (
+          <div className="pantalla-centro chica">
+            <p>No pude conectarme para buscar el código {vista.codigo}. Revisa tu conexión.</p>
+            <button className="btn btn-primario" onClick={() => alLeerCodigo(vista.codigo)}>Reintentar</button>
+            <button className="btn btn-secundario" onClick={() => setVista({ tipo: 'crear', inicial: { codigo: vista.codigo, desdeCodigo: true, unidad: 'g' } })}>
+              Crear el producto a mano
+            </button>
+            <button className="btn-enlace" onClick={volverABuscar}>Volver</button>
+          </div>
         )}
         {vista.tipo === 'detalle' && (
           <Detalle
@@ -51,6 +97,7 @@ export default function AgregarAlimento(props) {
         {vista.tipo === 'crear' && (
           <CrearAlimento
             inicial={vista.inicial}
+            aviso={vista.aviso}
             onGuardar={guardarAlimento}
             onEliminar={borrarAlimento}
             onVolver={volverABuscar}
@@ -70,11 +117,28 @@ export default function AgregarAlimento(props) {
   );
 }
 
-function Buscar({ catalogo, recientes, favoritos, onElegir, onCrear, onReceta, onCerrar }) {
+function Buscar({ catalogo, recientes, favoritos, onElegir, onCrear, onReceta, onEscanear, onCerrar }) {
   const [texto, setTexto] = useState('');
   const [pestana, setPestana] = useState(recientes.length ? 'recientes' : 'populares');
   const input = useRef(null);
   const resultados = useMemo(() => catalogo.buscar(texto), [texto, catalogo]);
+  // Búsqueda por internet en Open Food Facts: { texto, estado: 'cargando' | 'listo' | 'error', lista }
+  const [enLinea, setEnLinea] = useState(null);
+  const buscarInternet = async () => {
+    const t = texto.trim();
+    setEnLinea({ texto: t, estado: 'cargando', lista: [] });
+    try {
+      const lista = await buscarEnOff(t);
+      setEnLinea({ texto: t, estado: 'listo', lista });
+    } catch {
+      setEnLinea({ texto: t, estado: 'error', lista: [] });
+    }
+  };
+  const enLineaVigente = enLinea && enLinea.texto === texto.trim() ? enLinea : null;
+  const bloqueInternet = useRef(null);
+  useEffect(() => {
+    if (enLinea) bloqueInternet.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [enLinea]);
   useEffect(() => input.current?.focus(), []);
 
   const actual = (snap) => catalogo.porId[snap.id] || preparar(snap);
@@ -100,16 +164,24 @@ function Buscar({ catalogo, recientes, favoritos, onElegir, onCrear, onReceta, o
         <button className="btn-icono" onClick={onCerrar} aria-label="Cerrar">✕</button>
         <h2>¿Qué comiste?</h2>
       </div>
-      <input
-        ref={input}
-        className="buscador"
-        type="search"
-        placeholder="Busca: marraqueta, completo, palta…"
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
-        autoComplete="off"
-        enterKeyHint="search"
-      />
+      <div className="fila-buscador">
+        <input
+          ref={input}
+          className="buscador"
+          type="search"
+          placeholder="Busca: marraqueta, completo, palta…"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          autoComplete="off"
+          enterKeyHint="search"
+        />
+        <button className="btn-camara" onClick={onEscanear} aria-label="Escanear código de barras">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+            <path d="M7 8v8M10 8v8M13 8v8M16 8v8" />
+          </svg>
+        </button>
+      </div>
       {!buscando && (
         <div className="pestanas">
           {[['recientes', '🕒 Recientes'], ['favoritos', '⭐ Favoritos'], ['mios', '🧑‍🍳 Míos'], ['populares', '🔥 Populares']].map(([id, t]) => (
@@ -135,8 +207,41 @@ function Buscar({ catalogo, recientes, favoritos, onElegir, onCrear, onReceta, o
           </button>
         ))}
         {!buscando && filas.length === 0 && <p className="centro suave">{vacios[pestana]}</p>}
-        {buscando && resultados.length === 0 && (
-          <p className="centro suave">No encontré "{texto}". ¿Lo creamos? 👇</p>
+        {buscando && resultados.length === 0 && !enLineaVigente && (
+          <p className="centro suave">No encontré "{texto}" en la app.</p>
+        )}
+        {buscando && !enLineaVigente && (
+          <button className="btn btn-internet" onClick={buscarInternet}>
+            🌐 Buscar "{texto.trim()}" en más productos (internet)
+          </button>
+        )}
+        {enLineaVigente && (
+          <div className="resultados-internet" ref={bloqueInternet}>
+            <p className="etiqueta-lista">🌐 Desde Open Food Facts</p>
+            {enLineaVigente.estado === 'cargando' && (
+              <div className="cargando-linea"><div className="spinner spinner-chico" /> Buscando…</div>
+            )}
+            {enLineaVigente.estado === 'error' && (
+              <p className="nota centro">
+                El servidor de Open Food Facts está saturado o no hay conexión.{' '}
+                <button className="btn-enlace en-linea" onClick={buscarInternet}>Reintentar</button>
+              </p>
+            )}
+            {enLineaVigente.estado === 'listo' && enLineaVigente.lista.length === 0 && (
+              <p className="nota centro">Tampoco está en Open Food Facts. Créalo con los datos de la etiqueta 👇 o escanea su código.</p>
+            )}
+            {enLineaVigente.lista.map((a) => (
+              <button key={a.id} className="resultado" onClick={() => onElegir(a)}>
+                <span className="resultado-nombre">{a.nombre}<span className="insignia ins-off">Supermercado</span></span>
+                <span className="resultado-detalle">
+                  {a.marca ? `${a.marca} · ` : ''}
+                  {a.porciones?.[0]
+                    ? `${a.porciones[0].label} (${a.porciones[0].cant} ${a.unidad}) · ${Math.round((a.kcal * a.porciones[0].cant) / 100)} kcal`
+                    : `${a.kcal} kcal / 100 ${a.unidad}`}
+                </span>
+              </button>
+            ))}
+          </div>
         )}
       </div>
       <div className="fila-botones">
@@ -298,4 +403,19 @@ function alimentoDeItem(item, catalogo) {
     porciones: item.esBase ? [] : [{ label: item.unidad, cant: item.base / (item.cantidad || 1) }],
     origen: 'registro'
   });
+}
+
+// Si el lector no se puede cargar (por ejemplo, sin internet la primera vez), mostramos un aviso en vez de romper la app.
+class ProtegerEscaner extends Component {
+  constructor(props) { super(props); this.state = { error: false }; }
+  static getDerivedStateFromError() { return { error: true }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="pantalla-centro chica">
+        <p>No pude abrir el lector de códigos. Revisa tu conexión e inténtalo de nuevo.</p>
+        <button className="btn btn-secundario" onClick={this.props.onVolver}>Volver</button>
+      </div>
+    );
+  }
 }

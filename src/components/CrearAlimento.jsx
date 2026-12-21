@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { interpretarEtiqueta } from '../lib/etiqueta';
 
 const num = (v) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
@@ -6,9 +7,10 @@ const num = (v) => {
 };
 const txt = (v) => (v === undefined || v === null || Number.isNaN(v) ? '' : String(v).replace('.', ','));
 
-export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver }) {
+export default function CrearAlimento({ inicial, aviso, onGuardar, onEliminar, onVolver }) {
   const editando = !!inicial?.id;
-  const corrigiendo = !editando && !!inicial;
+  const desdeCodigo = !!inicial?.desdeCodigo || !!inicial?.desdeTabla;
+  const corrigiendo = !editando && !desdeCodigo && !!inicial;
   const [nombre, setNombre] = useState(inicial?.nombre || '');
   const [marca, setMarca] = useState(inicial?.marca || '');
   const [unidad, setUnidad] = useState(inicial?.unidad || 'g');
@@ -21,6 +23,41 @@ export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver
   );
   const [guardando, setGuardando] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+  const [lectura, setLectura] = useState(null); // { estado: 'leyendo'|'listo'|'error', progreso, texto, msg }
+  const foto = useRef(null);
+
+  const leerFoto = async (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    setLectura({ estado: 'leyendo', progreso: 0, texto: 'Preparando…' });
+    try {
+      const { leerTexto } = await import('../lib/ocr');
+      const texto = await leerTexto(archivo, (progreso, t) => setLectura({ estado: 'leyendo', progreso, texto: t }));
+      const r = interpretarEtiqueta(texto);
+      if (!r.encontrados) {
+        setLectura({ estado: 'error', msg: 'No pude leer la tabla. Prueba con una foto más cerca, derecha y con buena luz, o escribe los valores.' });
+        return;
+      }
+      const t = (v) => (v == null ? null : String(v).replace('.', ','));
+      if (r.kcal != null) setKcal(t(r.kcal));
+      if (r.p != null) setP(t(r.p));
+      if (r.c != null) setC(t(r.c));
+      if (r.g != null) setG(t(r.g));
+      setUnidad(r.unidad);
+      if (r.porcion?.cant && !porciones.some((x) => x.label === '1 porción')) {
+        setPorciones([...porciones, { label: '1 porción', cant: t(r.porcion.cant) }]);
+      }
+      setLectura({
+        estado: 'listo',
+        msg: r.encontrados === 4
+          ? '✓ Leí la tabla. Revisa que los números coincidan con la etiqueta antes de guardar.'
+          : `Leí ${r.encontrados} de 4 valores. Completa los que faltan y revisa los demás.`
+      });
+    } catch {
+      setLectura({ estado: 'error', msg: 'No pude procesar la foto (¿sin internet la primera vez?). Puedes escribir los valores a mano.' });
+    }
+  };
 
   const kcalCalc = Math.round((num(p) || 0) * 4 + (num(c) || 0) * 4 + (num(g) || 0) * 9);
   const valido = nombre.trim().length >= 2 && num(kcal) >= 0 && num(kcal) <= 900;
@@ -43,6 +80,7 @@ export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver
         .filter((x) => x.label && x.cant > 0),
       alias: inicial?.alias || '',
       ...(inicial?.basadoEn ? { basadoEn: inicial.basadoEn } : {}),
+      ...(inicial?.codigo ? { codigo: inicial.codigo } : {}),
       creado: inicial?.creado || Date.now()
     });
   };
@@ -54,8 +92,10 @@ export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver
     <>
       <div className="hoja-cabecera">
         <button className="btn-icono" onClick={onVolver} aria-label="Volver">‹</button>
-        <h2>{editando ? 'Editar alimento' : corrigiendo ? 'Corregir datos' : 'Nuevo alimento'}</h2>
+        <h2>{editando ? 'Editar alimento' : corrigiendo ? 'Corregir datos' : desdeCodigo ? 'Nuevo producto' : 'Nuevo alimento'}</h2>
       </div>
+      {aviso && <p className="nota-ajuste">{aviso}</p>}
+      {inicial?.codigo && <p className="nota">Código de barras: {inicial.codigo}</p>}
       {corrigiendo && (
         <p className="nota-ajuste">
           Se guardará como <b>tu versión</b> (marcada como "Mío") y reemplazará a la original solo para ti.
@@ -79,7 +119,19 @@ export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver
       </section>
 
       <section className="tarjeta">
-        <label className="etiqueta sin-margen-top">Información nutricional por 100 {unidad}</label>
+        <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={leerFoto} />
+        <button className="btn btn-foto" onClick={() => foto.current?.click()} disabled={lectura?.estado === 'leyendo'}>
+          📷 Leer la tabla nutricional con una foto
+        </button>
+        {lectura?.estado === 'leyendo' && (
+          <div className="progreso-ocr">
+            <div className="barra"><div className="barra-relleno m-c" style={{ width: `${Math.round(lectura.progreso * 100)}%` }} /></div>
+            <p className="nota">{lectura.texto}</p>
+          </div>
+        )}
+        {lectura?.msg && <p className={lectura.estado === 'error' ? 'nota-ajuste' : 'nota-ok'}>{lectura.msg}</p>}
+
+        <label className="etiqueta">Información nutricional por 100 {unidad}</label>
         <p className="nota">Usa la columna "100 {unidad}" de la tabla nutricional de la etiqueta.</p>
         <div className="fila-2">
           <CampoNum label="Calorías" sufijo="kcal" valor={kcal} set={setKcal} />
