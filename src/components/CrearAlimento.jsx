@@ -6,10 +6,9 @@ const num = (v) => {
 };
 const txt = (v) => (v === undefined || v === null || Number.isNaN(v) ? '' : String(v).replace('.', ','));
 
-export default function CrearAlimento({ inicial, aviso, onGuardar, onEliminar, onVolver }) {
+export default function CrearAlimento({ inicial, onGuardar, onEliminar, onVolver }) {
   const editando = !!inicial?.id;
-  const desdeCodigo = !!inicial?.desdeCodigo;
-  const corrigiendo = !editando && !desdeCodigo && !!inicial;
+  const corrigiendo = !editando && !!inicial;
   const [nombre, setNombre] = useState(inicial?.nombre || '');
   const [marca, setMarca] = useState(inicial?.marca || '');
   const [unidad, setUnidad] = useState(inicial?.unidad || 'g');
@@ -44,7 +43,6 @@ export default function CrearAlimento({ inicial, aviso, onGuardar, onEliminar, o
         .filter((x) => x.label && x.cant > 0),
       alias: inicial?.alias || '',
       ...(inicial?.basadoEn ? { basadoEn: inicial.basadoEn } : {}),
-      ...(inicial?.codigo ? { codigo: inicial.codigo } : {}),
       creado: inicial?.creado || Date.now()
     });
   };
@@ -56,10 +54,8 @@ export default function CrearAlimento({ inicial, aviso, onGuardar, onEliminar, o
     <>
       <div className="hoja-cabecera">
         <button className="btn-icono" onClick={onVolver} aria-label="Volver">‹</button>
-        <h2>{editando ? 'Editar alimento' : corrigiendo ? 'Corregir datos' : desdeCodigo ? 'Nuevo producto' : 'Nuevo alimento'}</h2>
+        <h2>{editando ? 'Editar alimento' : corrigiendo ? 'Corregir datos' : 'Nuevo alimento'}</h2>
       </div>
-      {aviso && <p className="nota-ajuste">{aviso}</p>}
-      {inicial?.codigo && <p className="nota">Código de barras: {inicial.codigo}</p>}
       {corrigiendo && (
         <p className="nota-ajuste">
           Se guardará como <b>tu versión</b> (marcada como "Mío") y reemplazará a la original solo para ti.

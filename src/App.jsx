@@ -18,7 +18,7 @@ export default function App() {
   if (!configurado) {
     return (
       <div className="pantalla-centro">
-        <Monito estado="preocupado" />
+        <Monito />
         <h1>Falta un pasito</h1>
         <p>Pega la configuración de Firebase en <code>src/firebase-config.js</code> y vuelve a cargar.</p>
       </div>
@@ -28,7 +28,7 @@ export default function App() {
   if (usuario === undefined) {
     return (
       <div className="pantalla-centro">
-        <Monito size={90} estado="neutral" />
+        <Monito size={90} />
         <p>Cargando…</p>
       </div>
     );
@@ -50,7 +50,7 @@ export default function App() {
     };
     return (
       <div className="pantalla-centro login">
-        <Monito size={170} estado="feliz" />
+        <Monito size={150} />
         <h1 className="marca">llegandoalprime</h1>
         <p className="subtitulo">Anota lo que comes en segundos. Sin dramas.</p>
         <button className="btn btn-primario btn-grande" onClick={entrar}>

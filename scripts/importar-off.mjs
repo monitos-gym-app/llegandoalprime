@@ -1,23 +1,15 @@
 // Descarga productos vendidos en Chile desde Open Food Facts y genera public/off-chile.json
-// Uso:  npm run importar:off              (hasta 5.000 productos)
-//       npm run importar:off -- 5000 12   (fuerza a partir desde la página 12)
-// Si se corta, la siguiente ejecución sigue sola desde donde quedó (guardado en public/off-progreso.json).
-// Cada ejecución SUMA productos a los que ya tenías (no borra lo anterior).
+// Uso:  npm run importar:off            (por defecto, hasta 5.000 productos más escaneados)
+//       npm run importar:off -- 10000   (otro máximo)
 //
 // Datos: Open Food Facts (https://world.openfoodfacts.org), licencia ODbL. La app muestra la fuente.
 // Open Food Facts limita las búsquedas a ~10 por minuto, por eso el script espera entre páginas.
 
-import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 
 const MAXIMO = Number(process.argv[2]) || 5000;
-const PROGRESO = 'public/off-progreso.json';
-let DESDE = Number(process.argv[3]) || 0;
-if (!DESDE) {
-  // Sin página indicada: seguimos donde quedó la última vez (útil para la importación automática).
-  try { DESDE = (JSON.parse(await readFile(PROGRESO, 'utf8')).siguiente) || 1; } catch { DESDE = 1; }
-}
 const POR_PAGINA = 100;
-const ESPERA_MS = 7000;
+const ESPERA_MS = 6500;
 const CAMPOS = [
   'code', 'product_name', 'product_name_es', 'brands', 'nutriments',
   'serving_quantity', 'quantity', 'product_quantity_unit', 'nutrition_data_per'
@@ -28,36 +20,21 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const r1 = (x) => Math.round(x * 10) / 10;
 const limpio = (t) => (t || '').replace(/\s+/g, ' ').trim();
 
-// Dos rutas de Open Food Facts: si una está saturada (HTTP 503), probamos la otra.
-const FUENTES = [
-  {
-    nombre: 'API v2',
-    url: (n) => `https://world.openfoodfacts.org/api/v2/search?countries_tags_en=chile&fields=${CAMPOS}` +
-      `&page_size=${POR_PAGINA}&page=${n}`,
-    lista: (d) => d.products || []
-  },
-  {
-    // Página de país (otra ruta del servidor, suele responder cuando la búsqueda está saturada)
-    nombre: 'página Chile',
-    url: (n) => `https://world.openfoodfacts.org/country/chile/${n}.json?page_size=${POR_PAGINA}&fields=${CAMPOS}`,
-    lista: (d) => d.products || []
+async function pagina(n, intento = 1) {
+  const url = `https://world.openfoodfacts.org/api/v2/search?countries_tags=en:chile&fields=${CAMPOS}` +
+    `&page_size=${POR_PAGINA}&page=${n}&sort_by=unique_scans_n`;
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': AGENTE } });
+    if (r.status === 429 || r.status >= 500) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status} (sin reintento)`);
+    return await r.json();
+  } catch (e) {
+    if (intento >= 5 || String(e.message).includes('sin reintento')) throw e;
+    const espera = 15000 * intento;
+    console.log(`  ⚠️  Página ${n}: ${e.message}. Reintento en ${espera / 1000} s…`);
+    await dormir(espera);
+    return pagina(n, intento + 1);
   }
-];
-
-async function pagina(n) {
-  for (let intento = 1; intento <= 8; intento++) {
-    const fuente = FUENTES[(intento - 1) % FUENTES.length];
-    try {
-      const r = await fetch(fuente.url(n), { headers: { 'User-Agent': AGENTE, Accept: 'application/json' } });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return fuente.lista(await r.json());
-    } catch (e) {
-      const espera = Math.min(10000 * intento, 45000);
-      console.log(`  ⚠️  Página ${n} (${fuente.nombre}): ${e.message}. Reintento en ${espera / 1000} s…`);
-      await dormir(espera);
-    }
-  }
-  throw new Error('Open Food Facts no responde en este momento.');
 }
 
 function convertir(prod) {
@@ -89,44 +66,22 @@ function convertir(prod) {
 }
 
 const productos = new Map();
-try {
-  const previos = JSON.parse(await readFile('public/off-chile.json', 'utf8'));
-  for (const fila of previos) productos.set(fila[0], fila);
-  if (productos.size) console.log(`Ya tenías ${productos.size} productos: los nuevos se suman.`);
-} catch {}
 const paginas = Math.ceil(MAXIMO / POR_PAGINA);
-if (DESDE > paginas) DESDE = 1;
-let ultimaPagina = DESDE - 1;
-let completo = false;
 console.log(`Descargando hasta ${MAXIMO} productos de Chile desde Open Food Facts (~${Math.ceil((paginas * ESPERA_MS) / 60000)} min)…\n`);
 
-for (let n = DESDE; n <= paginas; n++) {
-  let lista;
-  try {
-    lista = await pagina(n);
-  } catch (e) {
-    console.log(`\n❌ ${e.message}`);
-    if (!productos.size) {
-      console.log('   No se descargó nada. Prueba de nuevo más tarde (a veces el servidor está saturado).');
-      process.exit(1);
-    }
-    console.log('   Guardo lo que alcancé a descargar.');
-    console.log('   La próxima vez que lo ejecutes, seguirá desde esta página.');
-    break;
-  }
+for (let n = 1; n <= paginas; n++) {
+  const datos = await pagina(n);
+  const lista = datos.products || [];
   for (const prod of lista) {
     const fila = convertir(prod);
     if (fila && !productos.has(fila[0])) productos.set(fila[0], fila);
   }
-  ultimaPagina = n;
   console.log(`  Página ${n}/${paginas}: ${productos.size} productos válidos`);
-  if (lista.length < POR_PAGINA || n === paginas) { completo = true; break; }
+  if (lista.length < POR_PAGINA) break;
   if (n < paginas) await dormir(ESPERA_MS);
 }
 
 await mkdir('public', { recursive: true });
 await writeFile('public/off-chile.json', JSON.stringify([...productos.values()]));
-// Si se recorrió todo, la próxima vez parte de nuevo (para actualizar); si no, continúa donde quedó.
-await writeFile(PROGRESO, JSON.stringify({ siguiente: completo ? 1 : ultimaPagina + 1, productos: productos.size }));
 console.log(`\n✅ Listo: ${productos.size} productos guardados en public/off-chile.json`);
 console.log('   Ahora ejecuta "npm run deploy" para publicarlos.');

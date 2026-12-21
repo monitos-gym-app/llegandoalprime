@@ -4,7 +4,6 @@ import { perfilValido } from '../lib/calculos';
 import { cargarOff, preparar, unirListas, crearBuscador } from '../lib/alimentos';
 import Hoy from './Hoy.jsx';
 import Perfil from './Perfil.jsx';
-import Progreso from './Progreso.jsx';
 import Monito from './Monito.jsx';
 
 export default function Principal({ usuario }) {
@@ -49,15 +48,11 @@ export default function Principal({ usuario }) {
     <div className="app">
       <main className="contenido">
         {pestana === 'hoy' && <Hoy usuario={usuario} datos={datos} catalogo={catalogo} />}
-        {pestana === 'progreso' && <Progreso usuario={usuario} datos={datos} />}
         {pestana === 'perfil' && <Perfil usuario={usuario} datos={datos} onListo={() => setPestana('hoy')} />}
       </main>
       <nav className="nav-inferior">
         <button className={pestana === 'hoy' ? 'activo' : ''} onClick={() => setPestana('hoy')}>
           <span>🍽️</span>Hoy
-        </button>
-        <button className={pestana === 'progreso' ? 'activo' : ''} onClick={() => setPestana('progreso')}>
-          <span>📈</span>Progreso
         </button>
         <button className={pestana === 'perfil' ? 'activo' : ''} onClick={() => setPestana('perfil')}>
           <span>🎯</span>Mi meta

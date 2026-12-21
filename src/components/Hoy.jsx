@@ -3,7 +3,6 @@ import { escucharDia, leerDia, agregarItems, reemplazarItems, guardarUsuario } f
 import { instantanea } from '../lib/alimentos';
 import { COMIDAS, hoyClave, sumarDias, textoDia, comidaSegunHora } from '../lib/fecha';
 import Resumen from './Resumen.jsx';
-import Mascota from './Mascota.jsx';
 import AgregarAlimento from './AgregarAlimento.jsx';
 
 const MAX_RECIENTES = 25;
@@ -89,17 +88,6 @@ export default function Hoy({ usuario, datos, catalogo }) {
           <button className="btn-icono" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente">›</button>
         </div>
       </header>
-
-      {dia && (
-        <Mascota
-          fecha={fecha}
-          modo={datos.objetivo?.modo}
-          total={total}
-          meta={meta}
-          metaProteina={datos.macros?.p}
-          items={items.length}
-        />
-      )}
 
       <Resumen total={total} meta={meta} macros={datos.macros} />
 
